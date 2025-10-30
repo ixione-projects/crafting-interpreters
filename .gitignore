@@ -1,0 +1,39 @@
+.gradle
+build/
+!gradle/wrapper/gradle-wrapper.jar
+!**/src/java/**/build/
+!**/src/kotlin/**/build/
+
+### IntelliJ IDEA ###
+.idea/
+*.iws
+*.iml
+*.ipr
+out/
+!**/src/java/**/out/
+!**/src/kotlin/**/out/
+
+###### Eclipse ######
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+bin/
+!**/src/java/**/bin/
+!**/src/kotlin/**/bin/
+
+##### NetBeans #####
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+
+###### VS Code ######
+.vscode/
+
+###### Mac OS ######
+.DS_Store
