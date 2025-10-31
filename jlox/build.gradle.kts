@@ -32,6 +32,10 @@ tasks.test {
     useJUnitPlatform()
 }
 
+tasks.run {
+    standardInput = System.`in`
+}
+
 application {
     mainClass = "dev.ixione.Main"
 }

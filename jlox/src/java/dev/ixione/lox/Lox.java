@@ -50,7 +50,7 @@ public final class Lox {
     }
 
     public static void report(int line, String where, String message) {
-        System.err.println("[line " + line + "] Error" + where + ": " + message);
+        System.out.println("[line " + line + "] Error" + where + ": " + message);
         hadError = true;
     }
 

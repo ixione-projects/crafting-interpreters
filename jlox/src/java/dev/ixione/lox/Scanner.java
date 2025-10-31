@@ -189,8 +189,8 @@ public final class Scanner {
     }
 
     public void addToken(TokenType type, Object literal) {
-        var text = source.substring(start, current);
-        tokens.add(new Token(type, text, literal, line));
+        var lexeme = source.substring(start, current);
+        tokens.add(new Token(type, lexeme, literal, line));
     }
 
 }
