@@ -23,7 +23,6 @@ sourceSets {
         java.setSrcDirs(listOf("src/java"))
         kotlin.setSrcDirs(listOf("src/kotlin"))
     }
-
 }
 
 dependencies {
