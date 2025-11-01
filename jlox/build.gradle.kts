@@ -3,6 +3,12 @@ plugins {
     application
 }
 
+fun JavaPluginExtension.jvmToolchain(version: Int) {
+    toolchain {
+        languageVersion.set(JavaLanguageVersion.of(version))
+    }
+}
+
 group = "dev.ixione"
 version = "1.0.0-SNAPSHOT"
 
@@ -36,6 +42,10 @@ tasks.run {
     standardInput = System.`in`
 }
 
+java {
+    jvmToolchain(24)
+}
+
 application {
-    mainClass = "dev.ixione.Main"
+    mainClass = "dev.ixione.tool.GenerateAst"
 }
