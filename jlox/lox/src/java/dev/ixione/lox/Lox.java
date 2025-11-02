@@ -37,12 +37,15 @@ public final class Lox {
 
     public static void run(String source) {
         var scanner = new Scanner(source);
-        var tokens = scanner.scanTokens();
+        var parser = new Parser(scanner.scanTokens());
+        var expression = parser.parse();
 
-        // For now, just print the tokens.
-        for (var token : tokens) {
-            System.out.println(token);
+        // Stop if there was a syntax error
+        if (hadError) {
+            return;
         }
+
+        System.out.println(new Printer().print(expression));
     }
 
     public static void error(int line, String message) {
@@ -52,6 +55,14 @@ public final class Lox {
     public static void report(int line, String where, String message) {
         System.out.println("[line " + line + "] Error" + where + ": " + message);
         hadError = true;
+    }
+
+    public static void error(Token token, String message) {
+        if (token.type() == TokenType.EOF) {
+            report(token.line(), " at end", message);
+        } else {
+            report(token.line(), " at '" + token.lexeme() + "'", message);
+        }
     }
 
 }

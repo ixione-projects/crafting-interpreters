@@ -17,9 +17,6 @@ tasks.run {
     standardInput = System.`in`
 }
 
-tasks.test {
-}
-
 application {
     mainClass = "dev.ixione.Main"
 }

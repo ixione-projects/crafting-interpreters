@@ -30,7 +30,6 @@ class Scanner(
 
     fun scanTokens(): List<Token> {
         while (!isAtEnd()) {
-            // We are at the beginning of the next lexeme.
             start = current
             scanToken()
         }
@@ -58,7 +57,6 @@ class Scanner(
             '>' -> addToken(if (match('=')) TokenType.GREATER_EQUAL else TokenType.GREATER)
             '/' -> {
                 if (match('/')) {
-                    // A comment goes until the end of the line
                     var peek = peek();
                     while (peek != '\n' && peek != '\u0000') {
                         advance();
@@ -70,7 +68,6 @@ class Scanner(
             }
 
             ' ', '\r', '\t' -> {
-                /* ignore whitespace */
             }
 
             '\n' -> ++line;
@@ -100,9 +97,7 @@ class Scanner(
             advance();
         }
 
-        // Look for a fractional part
         if (peek() == '.' && isDigit(peekNext())) {
-            // Consume the "."
             advance();
 
             while (isDigit(peek())) {
@@ -128,10 +123,8 @@ class Scanner(
             return;
         }
 
-        // The closing "
         advance();
 
-        // Trim the surrounding quotes.
         addToken(TokenType.STRING, source.substring(start + 1, current - 1));
     }
 
