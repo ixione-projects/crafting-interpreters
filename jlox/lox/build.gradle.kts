@@ -13,6 +13,16 @@ tasks.test {
     }
 }
 
+tasks.jar {
+    manifest {
+        attributes(
+            "Implementation-Title" to "jlox",
+            "Implementation-Version" to project.version,
+            "Main-Class" to "dev.ixione.Main"
+        )
+    }
+}
+
 tasks.run {
     standardInput = System.`in`
 }

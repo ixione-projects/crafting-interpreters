@@ -9,7 +9,10 @@ import java.nio.file.Paths;
 
 public final class Lox {
 
+    public static final Interpreter interpreter = new Interpreter();
+
     public static boolean hadError = false;
+    public static boolean hadRuntimeError = false;
 
     public static void runFile(String path) throws IOException {
         var bytes = Files.readAllBytes(Paths.get(path));
@@ -18,6 +21,10 @@ public final class Lox {
         // Indicate an error in the exit code.
         if (hadError) {
             System.exit(65);
+        }
+
+        if (hadRuntimeError) {
+            System.exit(70);
         }
     }
 
@@ -45,7 +52,7 @@ public final class Lox {
             return;
         }
 
-        System.out.println(new Printer().print(expression));
+        interpreter.interpret(expression);
     }
 
     public static void error(int line, String message) {
@@ -63,6 +70,11 @@ public final class Lox {
         } else {
             report(token.line(), " at '" + token.lexeme() + "'", message);
         }
+    }
+
+    public static void runtimeError(RuntimeError error) {
+        System.out.println(error.getMessage() + "\n[line " + error.token.line() + "]");
+        hadRuntimeError = true;
     }
 
 }
