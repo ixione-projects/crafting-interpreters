@@ -3,6 +3,7 @@ package dev.ixione.lox;
 import static dev.ixione.lox.TokenType.*;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 
@@ -36,7 +37,7 @@ public final class Parser {
                 return varDeclaration();
             }
 
-            return statements();
+            return statement();
         } catch (ParseError error) {
             synchronize();
             return null;
@@ -53,9 +54,21 @@ public final class Parser {
         return new Stmt.Var(name, initializer);
     }
 
-    public Stmt statements() {
+    public Stmt statement() {
+        if (match(FOR)) {
+            return forStatement();
+        }
+
+        if (match(IF)) {
+            return ifStatement();
+        }
+
         if (match(PRINT)) {
             return printStatement();
+        }
+
+        if (match(WHILE)) {
+            return whileStatement();
         }
 
         if (match(LEFT_BRACE)) {
@@ -65,10 +78,71 @@ public final class Parser {
         return expressionStatement();
     }
 
+    public Stmt forStatement() {
+        consume(LEFT_PAREN, "Expect '(' after 'for'");
+
+        Stmt initializer;
+        if (match(SEMICOLON)) {
+            initializer = null;
+        } else if (match(VAR)) {
+            initializer = varDeclaration();
+        } else {
+            initializer = expressionStatement();
+        }
+
+        Expr condition;
+        if (!match(SEMICOLON)) {
+            condition = expression();
+        } else {
+            condition = new Expr.Literal(true);
+        }
+        consume(SEMICOLON, "Expect ';' after loop condition");
+
+        Expr increment = null;
+        if (!check(RIGHT_PAREN)) {
+            increment = expression();
+        }
+        consume(RIGHT_PAREN, "Expect ')' after 'for' clauses");
+
+        var body = statement();
+        if (increment != null) {
+            body = new Stmt.Block(Arrays.asList(body, new Stmt.Expression(increment)));
+        }
+
+        body = new Stmt.While(condition, body);
+
+        if (initializer != null) {
+            body = new Stmt.Block(Arrays.asList(initializer, body));
+        }
+
+        return body;
+    }
+
+    public Stmt ifStatement() {
+        consume(LEFT_PAREN, "Expect '(' after 'if'");
+        var condition = expression();
+        consume(RIGHT_PAREN, "Expect ')' after 'if' condition");
+
+        var thenBranch = statement();
+        Stmt elseBranch = null;
+        if (match(ELSE)) {
+            elseBranch = statement();
+        }
+
+        return new Stmt.If(condition, thenBranch, elseBranch);
+    }
+
     public Stmt printStatement() {
         var value = expression();
         consume(SEMICOLON, "Expect ';' after value");
         return new Stmt.Print(value);
+    }
+
+    public Stmt whileStatement() {
+        consume(LEFT_PAREN, "Expect '(' after 'while'");
+        var condition = expression();
+        consume(RIGHT_PAREN, "Expect ')' after 'while' condition");
+        return new Stmt.While(condition, statement());
     }
 
     public Stmt expressionStatement() {
@@ -89,7 +163,7 @@ public final class Parser {
     }
 
     public Expr assignment() {
-        var expr = equality();
+        var expr = or();
 
         if (match(EQUAL)) {
             var equals = previous();
@@ -101,6 +175,30 @@ public final class Parser {
             }
 
             error(equals, "Invalid assignment target");
+        }
+
+        return expr;
+    }
+
+    public Expr or() {
+        var expr = and();
+
+        while (match(OR)) {
+            var operator = previous();
+            var right = and();
+            expr = new Expr.Logical(expr, operator, right);
+        }
+
+        return expr;
+    }
+
+    public Expr and() {
+        var expr = equality();
+
+        while (match(OR)) {
+            var operator = previous();
+            var right = equality();
+            expr = new Expr.Logical(expr, operator, right);
         }
 
         return expr;

@@ -10,12 +10,15 @@ import dev.ixione.lox.Expr.Assign;
 import dev.ixione.lox.Expr.Binary;
 import dev.ixione.lox.Expr.Grouping;
 import dev.ixione.lox.Expr.Literal;
+import dev.ixione.lox.Expr.Logical;
 import dev.ixione.lox.Expr.Unary;
 import dev.ixione.lox.Expr.Variable;
 import dev.ixione.lox.Stmt.Block;
 import dev.ixione.lox.Stmt.Expression;
+import dev.ixione.lox.Stmt.If;
 import dev.ixione.lox.Stmt.Print;
 import dev.ixione.lox.Stmt.Var;
+import dev.ixione.lox.Stmt.While;
 
 public final class Interpreter implements Expr.Visitor<Object>, Stmt.Visitor<Void> {
 
@@ -53,6 +56,7 @@ public final class Interpreter implements Expr.Visitor<Object>, Stmt.Visitor<Voi
         }
     }
 
+    @Override
     public Void visitBlockStmt(Block stmt) {
         executeBlock(stmt.statements(), new Environment(environment));
         return null;
@@ -61,6 +65,16 @@ public final class Interpreter implements Expr.Visitor<Object>, Stmt.Visitor<Voi
     @Override
     public Void visitExpressionStmt(Expression stmt) {
         evaluate(stmt.expression());
+        return null;
+    }
+
+    @Override
+    public Void visitIfStmt(If stmt) {
+        if (isTruthy(evaluate(stmt.condition()))) {
+            execute(stmt.thenBranch());
+        } else if (stmt.elseBranch() != null) {
+            execute(stmt.elseBranch());
+        }
         return null;
     }
 
@@ -79,6 +93,14 @@ public final class Interpreter implements Expr.Visitor<Object>, Stmt.Visitor<Voi
         }
 
         environment.define(stmt.name().lexeme(), value);
+        return null;
+    }
+
+    @Override
+    public Void visitWhileStmt(While stmt) {
+        while (isTruthy(evaluate(stmt.condition()))) {
+            execute(stmt.body());
+        }
         return null;
     }
 
@@ -148,6 +170,22 @@ public final class Interpreter implements Expr.Visitor<Object>, Stmt.Visitor<Voi
     @Override
     public Object visitLiteralExpr(Literal expr) {
         return expr.value();
+    }
+
+    @Override
+    public Object visitLogicalExpr(Logical expr) {
+        var left = evaluate(expr.left());
+
+        if (expr.operator().type() == TokenType.OR) {
+            if (isTruthy(left)) {
+                return left;
+            }
+        } else {
+            if (!isTruthy(left)) {
+                return left;
+            }
+        }
+        return evaluate(expr.right());
     }
 
     @Override

@@ -4,6 +4,7 @@ import dev.ixione.lox.Expr.Assign;
 import dev.ixione.lox.Expr.Binary;
 import dev.ixione.lox.Expr.Grouping;
 import dev.ixione.lox.Expr.Literal;
+import dev.ixione.lox.Expr.Logical;
 import dev.ixione.lox.Expr.Unary;
 import dev.ixione.lox.Expr.Variable;
 
@@ -34,6 +35,11 @@ public final class Printer implements Expr.Visitor<String> {
             return "nil";
         }
         return expr.value().toString();
+    }
+
+    @Override
+    public String visitLogicalExpr(Logical expr) {
+        return parenthesize(expr.operator().lexeme(), expr.left(), expr.right());
     }
 
     @Override
