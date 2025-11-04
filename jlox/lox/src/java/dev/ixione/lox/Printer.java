@@ -1,14 +1,21 @@
 package dev.ixione.lox;
 
+import dev.ixione.lox.Expr.Assign;
 import dev.ixione.lox.Expr.Binary;
 import dev.ixione.lox.Expr.Grouping;
 import dev.ixione.lox.Expr.Literal;
 import dev.ixione.lox.Expr.Unary;
+import dev.ixione.lox.Expr.Variable;
 
 public final class Printer implements Expr.Visitor<String> {
 
     public String print(Expr expr) {
         return expr.accept(this);
+    }
+
+    @Override
+    public String visitAssignExpr(Assign expr) {
+        return parenthesize(expr.name().lexeme(), expr.value());
     }
 
     @Override
@@ -32,6 +39,11 @@ public final class Printer implements Expr.Visitor<String> {
     @Override
     public String visitUnaryExpr(Unary expr) {
         return parenthesize(expr.operator().lexeme(), expr.right());
+    }
+
+    @Override
+    public String visitVariableExpr(Variable expr) {
+        return expr.name().lexeme();
     }
 
     public String parenthesize(String name, Expr... exprs) {

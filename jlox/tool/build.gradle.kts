@@ -3,7 +3,7 @@ plugins {
 }
 
 tasks.test {
-    useJUnitPlatform()
+    enabled = false
 }
 
 application {

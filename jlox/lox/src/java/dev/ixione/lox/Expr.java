@@ -5,6 +5,8 @@ import java.util.List;
 public sealed interface Expr {
 
     public interface Visitor<R> {
+        R visitAssignExpr(Assign expr);
+
         R visitBinaryExpr(Binary expr);
 
         R visitGroupingExpr(Grouping expr);
@@ -13,9 +15,18 @@ public sealed interface Expr {
 
         R visitUnaryExpr(Unary expr);
 
+        R visitVariableExpr(Variable expr);
+
     }
 
     public abstract <R> R accept(Visitor<R> visitor);
+
+    public record Assign(Token name, Expr value) implements Expr {
+        @Override
+        public <R> R accept(Visitor<R> visitor) {
+            return visitor.visitAssignExpr(this);
+        }
+    }
 
     public record Binary(Expr left, Token operator, Expr right) implements Expr {
         @Override
@@ -42,6 +53,13 @@ public sealed interface Expr {
         @Override
         public <R> R accept(Visitor<R> visitor) {
             return visitor.visitUnaryExpr(this);
+        }
+    }
+
+    public record Variable(Token name) implements Expr {
+        @Override
+        public <R> R accept(Visitor<R> visitor) {
+            return visitor.visitVariableExpr(this);
         }
     }
 

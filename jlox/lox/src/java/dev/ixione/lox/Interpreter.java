@@ -3,34 +3,90 @@ package dev.ixione.lox;
 import static dev.ixione.lox.TokenType.GREATER_EQUAL;
 import static dev.ixione.lox.TokenType.LESS_EQUAL;
 
+import java.util.List;
 import java.util.Objects;
 
+import dev.ixione.lox.Expr.Assign;
 import dev.ixione.lox.Expr.Binary;
 import dev.ixione.lox.Expr.Grouping;
 import dev.ixione.lox.Expr.Literal;
 import dev.ixione.lox.Expr.Unary;
+import dev.ixione.lox.Expr.Variable;
+import dev.ixione.lox.Stmt.Block;
+import dev.ixione.lox.Stmt.Expression;
+import dev.ixione.lox.Stmt.Print;
+import dev.ixione.lox.Stmt.Var;
 
-public final class Interpreter implements Expr.Visitor<Object> {
+public final class Interpreter implements Expr.Visitor<Object>, Stmt.Visitor<Void> {
 
-    public static class InterpretError extends RuntimeException {
-        public InterpretError(String message) {
-            super(message);
-        }
-    }
+    public Environment environment = new Environment();
 
-    public void interpret(Expr expression) {
+    public void interpret(List<Stmt> statements) {
         try {
-            System.out.println(stringify(evaluate(expression)));
+            for (var statement : statements) {
+                execute(statement);
+            }
         } catch (RuntimeError error) {
             Lox.runtimeError(error);
-        } catch (InterpretError error) {
-            error.printStackTrace(System.out);
-            System.exit(70);
         }
     }
 
     public Object evaluate(Expr expr) {
         return expr.accept(this);
+    }
+
+    public void execute(Stmt stmt) {
+        stmt.accept(this);
+    }
+
+    public void executeBlock(List<Stmt> statements, Environment environment) {
+        Environment previous = this.environment;
+        try {
+            this.environment = environment;
+
+            for (var statement : statements) {
+                execute(statement);
+            }
+
+        } finally {
+            this.environment = previous;
+        }
+    }
+
+    public Void visitBlockStmt(Block stmt) {
+        executeBlock(stmt.statements(), new Environment(environment));
+        return null;
+    }
+
+    @Override
+    public Void visitExpressionStmt(Expression stmt) {
+        evaluate(stmt.expression());
+        return null;
+    }
+
+    @Override
+    public Void visitPrintStmt(Print stmt) {
+        var value = evaluate(stmt.expression());
+        System.out.println(stringify(value));
+        return null;
+    }
+
+    @Override
+    public Void visitVarStmt(Var stmt) {
+        Object value = null;
+        if (stmt.initializer() != null) {
+            value = evaluate(stmt.initializer());
+        }
+
+        environment.define(stmt.name().lexeme(), value);
+        return null;
+    }
+
+    @Override
+    public Object visitAssignExpr(Assign expr) {
+        var value = evaluate(expr.value());
+        environment.assign(expr.name(), value);
+        return value;
     }
 
     @Override
@@ -80,7 +136,7 @@ public final class Interpreter implements Expr.Visitor<Object> {
                 checkNumberOperands(expr.operator(), left, right);
                 yield (double) left * (double) right;
             }
-            default -> throw new InterpretError("unreachable");
+            default -> throw new RuntimeException("unreachable");
         };
     }
 
@@ -104,8 +160,13 @@ public final class Interpreter implements Expr.Visitor<Object> {
                 yield -((double) right);
             }
             case BANG -> !isTruthy(right);
-            default -> throw new InterpretError("unreachable");
+            default -> throw new RuntimeException("unreachable");
         };
+    }
+
+    @Override
+    public Object visitVariableExpr(Variable expr) {
+        return environment.get(expr.name());
     }
 
     public void checkNumberOperand(Token operator, Object operand) {

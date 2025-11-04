@@ -44,15 +44,16 @@ public final class Lox {
 
     public static void run(String source) {
         var scanner = new Scanner(source);
-        var parser = new Parser(scanner.scanTokens());
-        var expression = parser.parse();
+        var tokens = scanner.scanTokens();
+        var parser = new Parser(tokens);
+        var statements = parser.parse();
 
         // Stop if there was a syntax error
         if (hadError) {
             return;
         }
 
-        interpreter.interpret(expression);
+        interpreter.interpret(statements);
     }
 
     public static void error(int line, String message) {

@@ -31,6 +31,8 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+
+    failOnNoDiscoveredTests = false
 }
 
 tasks.run {
