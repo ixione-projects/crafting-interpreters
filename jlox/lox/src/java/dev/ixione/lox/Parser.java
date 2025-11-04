@@ -33,6 +33,10 @@ public final class Parser {
 
     public Stmt declaration() {
         try {
+            if (match(FUN)) {
+                return function("function");
+            }
+
             if (match(VAR)) {
                 return varDeclaration();
             }
@@ -63,8 +67,8 @@ public final class Parser {
             return ifStatement();
         }
 
-        if (match(PRINT)) {
-            return printStatement();
+        if (match(RETURN)) {
+            return returnStatement();
         }
 
         if (match(WHILE)) {
@@ -132,10 +136,15 @@ public final class Parser {
         return new Stmt.If(condition, thenBranch, elseBranch);
     }
 
-    public Stmt printStatement() {
-        var value = expression();
-        consume(SEMICOLON, "Expect ';' after value");
-        return new Stmt.Print(value);
+    public Stmt returnStatement() {
+        var keyword = previous();
+        Expr value = null;
+        if (!check(SEMICOLON)) {
+            value = expression();
+        }
+
+        consume(SEMICOLON, "Expect ';' after return value");
+        return new Stmt.Return(keyword, value);
     }
 
     public Stmt whileStatement() {
@@ -149,6 +158,26 @@ public final class Parser {
         Expr expr = expression();
         consume(SEMICOLON, "Expect ';' after expression");
         return new Stmt.Expression(expr);
+    }
+
+    public Stmt.Function function(String kind) {
+        var name = consume(IDENTIFIER, "Expect " + kind + " name");
+        consume(LEFT_PAREN, "Expect '(' after " + kind + " name");
+        List<Token> parameters = new ArrayList<>();
+        if (!check(RIGHT_PAREN)) {
+            do {
+                if (parameters.size() >= 255) {
+                    error(peek(), "Can't have more than 255 parameters");
+                }
+
+                parameters.add(consume(IDENTIFIER, "Expect parameter name"));
+            } while (match(COMMA));
+        }
+        consume(RIGHT_PAREN, "Expect ')' after parameters");
+
+        consume(LEFT_BRACE, "Expect '{' before " + kind + " body");
+        var body = block();
+        return new Stmt.Function(name, parameters, body);
     }
 
     public List<Stmt> block() {
@@ -259,7 +288,36 @@ public final class Parser {
             return new Expr.Unary(operator, right);
         }
 
-        return primary();
+        return call();
+    }
+
+    public Expr finishCall(Expr callee) {
+        List<Expr> arguments = new ArrayList<>();
+        if (!check(RIGHT_PAREN)) {
+            do {
+                if (arguments.size() >= 255) {
+                    error(peek(), "Can't have more than 255 arguments");
+                }
+                arguments.add(expression());
+            } while (match(COMMA));
+        }
+
+        var paren = consume(RIGHT_PAREN, "Expect ')' after arguments");
+        return new Expr.Call(callee, paren, arguments);
+    }
+
+    public Expr call() {
+        var expr = primary();
+
+        while (true) {
+            if (match(LEFT_PAREN)) {
+                expr = finishCall(expr);
+            } else {
+                break;
+            }
+        }
+
+        return expr;
     }
 
     public Expr primary() {
@@ -342,7 +400,7 @@ public final class Parser {
         return new ParseError();
     }
 
-    public static Set<TokenType> statements = Set.of(CLASS, FUN, VAR, FOR, IF, WHILE, PRINT, RETURN);
+    public static Set<TokenType> statements = Set.of(CLASS, FUN, VAR, FOR, IF, WHILE, RETURN);
 
     public void synchronize() {
         advance();

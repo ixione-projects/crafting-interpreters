@@ -9,9 +9,11 @@ public sealed interface Stmt {
 
         R visitExpressionStmt(Expression stmt);
 
+        R visitFunctionStmt(Function stmt);
+
         R visitIfStmt(If stmt);
 
-        R visitPrintStmt(Print stmt);
+        R visitReturnStmt(Return stmt);
 
         R visitVarStmt(Var stmt);
 
@@ -35,6 +37,13 @@ public sealed interface Stmt {
         }
     }
 
+    public record Function(Token name, List<Token> params, List<Stmt> body) implements Stmt {
+        @Override
+        public <R> R accept(Visitor<R> visitor) {
+            return visitor.visitFunctionStmt(this);
+        }
+    }
+
     public record If(Expr condition, Stmt thenBranch, Stmt elseBranch) implements Stmt {
         @Override
         public <R> R accept(Visitor<R> visitor) {
@@ -42,10 +51,10 @@ public sealed interface Stmt {
         }
     }
 
-    public record Print(Expr expression) implements Stmt {
+    public record Return(Token keyword, Expr value) implements Stmt {
         @Override
         public <R> R accept(Visitor<R> visitor) {
-            return visitor.visitPrintStmt(this);
+            return visitor.visitReturnStmt(this);
         }
     }
 

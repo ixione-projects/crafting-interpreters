@@ -1,28 +1,58 @@
 package dev.ixione.lox;
 
-import static dev.ixione.lox.TokenType.GREATER_EQUAL;
-import static dev.ixione.lox.TokenType.LESS_EQUAL;
-
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
 import dev.ixione.lox.Expr.Assign;
 import dev.ixione.lox.Expr.Binary;
+import dev.ixione.lox.Expr.Call;
 import dev.ixione.lox.Expr.Grouping;
 import dev.ixione.lox.Expr.Literal;
 import dev.ixione.lox.Expr.Logical;
 import dev.ixione.lox.Expr.Unary;
 import dev.ixione.lox.Expr.Variable;
-import dev.ixione.lox.Stmt.Block;
-import dev.ixione.lox.Stmt.Expression;
-import dev.ixione.lox.Stmt.If;
-import dev.ixione.lox.Stmt.Print;
-import dev.ixione.lox.Stmt.Var;
-import dev.ixione.lox.Stmt.While;
 
 public final class Interpreter implements Expr.Visitor<Object>, Stmt.Visitor<Void> {
+    public final Environment globals = new Environment();
+    public Environment environment = globals;
 
-    public Environment environment = new Environment();
+    public Interpreter() {
+        globals.define("print", new LoxCallable() {
+            @Override
+            public int arity() {
+                return 1;
+            }
+
+            @Override
+            public Object call(Interpreter interpreter, List<Object> arguments) {
+                System.out.println(stringify(arguments.get(0)));
+                return null;
+            }
+
+            @Override
+            public String toString() {
+                return "<native fn>";
+            }
+        });
+
+        globals.define("clock", new LoxCallable() {
+            @Override
+            public int arity() {
+                return 0;
+            }
+
+            @Override
+            public Object call(Interpreter interpreter, List<Object> arguments) {
+                return System.currentTimeMillis() / 1000.0;
+            }
+
+            @Override
+            public String toString() {
+                return "<native fn>";
+            }
+        });
+    }
 
     public void interpret(List<Stmt> statements) {
         try {
@@ -57,19 +87,26 @@ public final class Interpreter implements Expr.Visitor<Object>, Stmt.Visitor<Voi
     }
 
     @Override
-    public Void visitBlockStmt(Block stmt) {
+    public Void visitBlockStmt(Stmt.Block stmt) {
         executeBlock(stmt.statements(), new Environment(environment));
         return null;
     }
 
     @Override
-    public Void visitExpressionStmt(Expression stmt) {
+    public Void visitExpressionStmt(Stmt.Expression stmt) {
         evaluate(stmt.expression());
         return null;
     }
 
     @Override
-    public Void visitIfStmt(If stmt) {
+    public Void visitFunctionStmt(Stmt.Function stmt) {
+        var function = new LoxFunction(stmt, environment);
+        environment.define(stmt.name().lexeme(), function);
+        return null;
+    }
+
+    @Override
+    public Void visitIfStmt(Stmt.If stmt) {
         if (isTruthy(evaluate(stmt.condition()))) {
             execute(stmt.thenBranch());
         } else if (stmt.elseBranch() != null) {
@@ -79,14 +116,16 @@ public final class Interpreter implements Expr.Visitor<Object>, Stmt.Visitor<Voi
     }
 
     @Override
-    public Void visitPrintStmt(Print stmt) {
-        var value = evaluate(stmt.expression());
-        System.out.println(stringify(value));
-        return null;
+    public Void visitReturnStmt(Stmt.Return stmt) {
+        Object value = null;
+        if (stmt.value() != null) {
+            value = evaluate(stmt.value());
+        }
+        throw new Return(value);
     }
 
     @Override
-    public Void visitVarStmt(Var stmt) {
+    public Void visitVarStmt(Stmt.Var stmt) {
         Object value = null;
         if (stmt.initializer() != null) {
             value = evaluate(stmt.initializer());
@@ -97,7 +136,7 @@ public final class Interpreter implements Expr.Visitor<Object>, Stmt.Visitor<Voi
     }
 
     @Override
-    public Void visitWhileStmt(While stmt) {
+    public Void visitWhileStmt(Stmt.While stmt) {
         while (isTruthy(evaluate(stmt.condition()))) {
             execute(stmt.body());
         }
@@ -160,6 +199,28 @@ public final class Interpreter implements Expr.Visitor<Object>, Stmt.Visitor<Voi
             }
             default -> throw new RuntimeException("unreachable");
         };
+    }
+
+    @Override
+    public Object visitCallExpr(Call expr) {
+        var callee = evaluate(expr.callee());
+
+        List<Object> arguments = new ArrayList<>();
+        for (var argument : expr.arguments()) {
+            arguments.add(evaluate(argument));
+        }
+
+        if (!(callee instanceof LoxCallable function)) {
+            throw new RuntimeError(expr.paren(), "Can only call functions and classes");
+        }
+
+        if (function.arity() != arguments.size()) {
+            throw new RuntimeError(
+                    expr.paren(), "Expected " + function.arity() + " arguments but got " + arguments.size()
+            );
+        }
+
+        return function.call(this, arguments);
     }
 
     @Override
@@ -250,5 +311,4 @@ public final class Interpreter implements Expr.Visitor<Object>, Stmt.Visitor<Voi
 
         return object.toString();
     }
-
 }

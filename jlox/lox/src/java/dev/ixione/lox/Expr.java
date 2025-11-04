@@ -9,6 +9,8 @@ public sealed interface Expr {
 
         R visitBinaryExpr(Binary expr);
 
+        R visitCallExpr(Call expr);
+
         R visitGroupingExpr(Grouping expr);
 
         R visitLiteralExpr(Literal expr);
@@ -34,6 +36,13 @@ public sealed interface Expr {
         @Override
         public <R> R accept(Visitor<R> visitor) {
             return visitor.visitBinaryExpr(this);
+        }
+    }
+
+    public record Call(Expr callee, Token paren, List<Expr> arguments) implements Expr {
+        @Override
+        public <R> R accept(Visitor<R> visitor) {
+            return visitor.visitCallExpr(this);
         }
     }
 
