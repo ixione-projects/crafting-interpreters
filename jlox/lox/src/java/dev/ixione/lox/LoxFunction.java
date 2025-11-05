@@ -2,13 +2,21 @@ package dev.ixione.lox;
 
 import java.util.List;
 
-public class LoxFunction implements LoxCallable {
+public final class LoxFunction implements LoxCallable {
     public final Stmt.Function declaration;
     public final Environment closure;
+    public final boolean isConstructor;
 
-    public LoxFunction(Stmt.Function declaration, Environment closure) {
+    public LoxFunction(Stmt.Function declaration, Environment closure, boolean isConstructor) {
         this.closure = closure;
         this.declaration = declaration;
+        this.isConstructor = isConstructor;
+    }
+
+    public LoxFunction bind(LoxInstance instance) {
+        var environment = new Environment(closure);
+        environment.define("this", instance);
+        return new LoxFunction(declaration, environment, isConstructor);
     }
 
     @Override
@@ -26,7 +34,14 @@ public class LoxFunction implements LoxCallable {
         try {
             interpreter.executeBlock(declaration.body(), environment);
         } catch (Return returnValue) {
+            if (isConstructor) {
+                return closure.getAt(0, "this");
+            }
             return returnValue.value;
+        }
+
+        if (isConstructor) {
+            return closure.getAt(0, "this");
         }
         return null;
     }

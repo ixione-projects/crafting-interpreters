@@ -1,5 +1,7 @@
 package dev.ixione.lox;
 
+import static dev.ixione.lox.TokenType.CONSTRUCTOR;
+
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.HashMap;
@@ -9,12 +11,16 @@ import java.util.Map;
 import dev.ixione.lox.Expr.Assign;
 import dev.ixione.lox.Expr.Binary;
 import dev.ixione.lox.Expr.Call;
+import dev.ixione.lox.Expr.Get;
 import dev.ixione.lox.Expr.Grouping;
 import dev.ixione.lox.Expr.Literal;
 import dev.ixione.lox.Expr.Logical;
+import dev.ixione.lox.Expr.Set;
+import dev.ixione.lox.Expr.This;
 import dev.ixione.lox.Expr.Unary;
 import dev.ixione.lox.Expr.Variable;
 import dev.ixione.lox.Stmt.Block;
+import dev.ixione.lox.Stmt.Class;
 import dev.ixione.lox.Stmt.Expression;
 import dev.ixione.lox.Stmt.Function;
 import dev.ixione.lox.Stmt.If;
@@ -24,12 +30,17 @@ import dev.ixione.lox.Stmt.While;
 
 public final class Resolver implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
     public enum FunctionType {
-        NONE, FUNCTION
+        NONE, FUNCTION, METHOD, CONSTRUCTOR,
+    }
+
+    public enum ClassType {
+        NONE, CLASS
     }
 
     public final Interpreter interpreter;
     public final Deque<Map<String, Boolean>> scopes = new ArrayDeque<>();
     public FunctionType currentFunction = FunctionType.NONE;
+    public ClassType currentClass = ClassType.NONE;
 
     public Resolver(Interpreter interpreter) {
         this.interpreter = interpreter;
@@ -50,6 +61,30 @@ public final class Resolver implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
     }
 
     @Override
+    public Void visitClassStmt(Class stmt) {
+        var enclosingClass = currentClass;
+        currentClass = ClassType.CLASS;
+
+        declare(stmt.name());
+        define(stmt.name());
+
+        beginScope();
+        scopes.peek().put("this", true);
+
+        for (Stmt.Function method : stmt.methods()) {
+            var declaration = FunctionType.METHOD;
+            if (method.name().type() == CONSTRUCTOR) {
+                declaration = FunctionType.CONSTRUCTOR;
+            }
+            resolveFunction(method, declaration);
+        }
+
+        endScope();
+        currentClass = enclosingClass;
+        return null;
+    }
+
+    @Override
     public Void visitExpressionStmt(Expression stmt) {
         resolve(stmt.expression());
         return null;
@@ -57,6 +92,7 @@ public final class Resolver implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
 
     @Override
     public Void visitFunctionStmt(Function stmt) {
+        declare(stmt.name());
         define(stmt.name());
         resolveFunction(stmt, FunctionType.FUNCTION);
         return null;
@@ -79,6 +115,9 @@ public final class Resolver implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
         }
 
         if (stmt.value() != null) {
+            if (currentFunction == FunctionType.CONSTRUCTOR) {
+                Lox.error(stmt.keyword(), "Can't return a value from a constructor");
+            }
             resolve(stmt.value());
         }
         return null;
@@ -125,6 +164,12 @@ public final class Resolver implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
     }
 
     @Override
+    public Void visitGetExpr(Get expr) {
+        resolve(expr.object());
+        return null;
+    }
+
+    @Override
     public Void visitGroupingExpr(Grouping expr) {
         resolve(expr.expression());
         return null;
@@ -139,6 +184,24 @@ public final class Resolver implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
     public Void visitLogicalExpr(Logical expr) {
         resolve(expr.left());
         resolve(expr.right());
+        return null;
+    }
+
+    @Override
+    public Void visitSetExpr(Set expr) {
+        resolve(expr.value());
+        resolve(expr.object());
+        return null;
+    }
+
+    @Override
+    public Void visitThisExpr(This expr) {
+        if (currentClass == ClassType.NONE) {
+            Lox.error(expr.keyword(), "Can't use 'this' outside of a class");
+            return null;
+        }
+
+        resolveLocal(expr, expr.keyword());
         return null;
     }
 
@@ -166,11 +229,12 @@ public final class Resolver implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
     }
 
     public void resolveFunction(Stmt.Function function, FunctionType type) {
-        FunctionType enclosingFunction = currentFunction;
+        var enclosingFunction = currentFunction;
         currentFunction = type;
 
         beginScope();
-        for (Token param : function.params()) {
+        for (var param : function.params()) {
+            declare(param);
             define(param);
         }
         resolve(function.body());

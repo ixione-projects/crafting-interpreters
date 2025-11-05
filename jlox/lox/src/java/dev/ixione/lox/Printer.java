@@ -3,9 +3,12 @@ package dev.ixione.lox;
 import dev.ixione.lox.Expr.Assign;
 import dev.ixione.lox.Expr.Binary;
 import dev.ixione.lox.Expr.Call;
+import dev.ixione.lox.Expr.Get;
 import dev.ixione.lox.Expr.Grouping;
 import dev.ixione.lox.Expr.Literal;
 import dev.ixione.lox.Expr.Logical;
+import dev.ixione.lox.Expr.Set;
+import dev.ixione.lox.Expr.This;
 import dev.ixione.lox.Expr.Unary;
 import dev.ixione.lox.Expr.Variable;
 
@@ -17,63 +20,57 @@ public final class Printer implements Expr.Visitor<String> {
 
     @Override
     public String visitAssignExpr(Assign expr) {
-        return parenthesize(expr.name().lexeme(), expr.value());
+        throw new UnsupportedOperationException("Unimplemented method 'visitAssignExpr'");
     }
 
     @Override
     public String visitBinaryExpr(Binary expr) {
-        return parenthesize(expr.operator().lexeme(), expr.left(), expr.right());
+        throw new UnsupportedOperationException("Unimplemented method 'visitBinaryExpr'");
     }
 
     @Override
     public String visitCallExpr(Call expr) {
-        Expr[] exprs = new Expr[expr.arguments().size() + 1];
-        exprs[0] = expr.callee();
-        for (int i = 0; i < expr.arguments().size(); ++i) {
-            exprs[i + 1] = expr.arguments().get(i);
-        }
-        return parenthesize("call", exprs);
+        throw new UnsupportedOperationException("Unimplemented method 'visitCallExpr'");
+    }
+
+    @Override
+    public String visitGetExpr(Get expr) {
+        throw new UnsupportedOperationException("Unimplemented method 'visitGetExpr'");
     }
 
     @Override
     public String visitGroupingExpr(Grouping expr) {
-        return parenthesize("group", expr.expression());
+        throw new UnsupportedOperationException("Unimplemented method 'visitGroupingExpr'");
     }
 
     @Override
     public String visitLiteralExpr(Literal expr) {
-        if (expr.value() == null) {
-            return "nil";
-        }
-        return expr.value().toString();
+        throw new UnsupportedOperationException("Unimplemented method 'visitLiteralExpr'");
     }
 
     @Override
     public String visitLogicalExpr(Logical expr) {
-        return parenthesize(expr.operator().lexeme(), expr.left(), expr.right());
+        throw new UnsupportedOperationException("Unimplemented method 'visitLogicalExpr'");
+    }
+
+    @Override
+    public String visitSetExpr(Set expr) {
+        throw new UnsupportedOperationException("Unimplemented method 'visitSetExpr'");
+    }
+
+    @Override
+    public String visitThisExpr(This expr) {
+        throw new UnsupportedOperationException("Unimplemented method 'visitThisExpr'");
     }
 
     @Override
     public String visitUnaryExpr(Unary expr) {
-        return parenthesize(expr.operator().lexeme(), expr.right());
+        throw new UnsupportedOperationException("Unimplemented method 'visitUnaryExpr'");
     }
 
     @Override
     public String visitVariableExpr(Variable expr) {
-        return expr.name().lexeme();
-    }
-
-    public String parenthesize(String name, Expr... exprs) {
-        StringBuilder builder = new StringBuilder();
-
-        builder.append("(").append(name);
-        for (Expr expr : exprs) {
-            builder.append(" ");
-            builder.append(expr.accept(this));
-        }
-        builder.append(")");
-
-        return builder.toString();
+        throw new UnsupportedOperationException("Unimplemented method 'visitVariableExpr'");
     }
 
 }

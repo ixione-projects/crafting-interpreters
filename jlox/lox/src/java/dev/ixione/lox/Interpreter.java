@@ -1,19 +1,12 @@
 package dev.ixione.lox;
 
+import static dev.ixione.lox.TokenType.CONSTRUCTOR;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-
-import dev.ixione.lox.Expr.Assign;
-import dev.ixione.lox.Expr.Binary;
-import dev.ixione.lox.Expr.Call;
-import dev.ixione.lox.Expr.Grouping;
-import dev.ixione.lox.Expr.Literal;
-import dev.ixione.lox.Expr.Logical;
-import dev.ixione.lox.Expr.Unary;
-import dev.ixione.lox.Expr.Variable;
 
 public final class Interpreter implements Expr.Visitor<Object>, Stmt.Visitor<Void> {
     public final Environment globals = new Environment();
@@ -21,40 +14,8 @@ public final class Interpreter implements Expr.Visitor<Object>, Stmt.Visitor<Voi
     public final Map<Expr, Integer> locals = new HashMap<>();
 
     public Interpreter() {
-        globals.define("print", new LoxCallable() {
-            @Override
-            public int arity() {
-                return 1;
-            }
-
-            @Override
-            public Object call(Interpreter interpreter, List<Object> arguments) {
-                System.out.println(stringify(arguments.get(0)));
-                return null;
-            }
-
-            @Override
-            public String toString() {
-                return "<native fn>";
-            }
-        });
-
-        globals.define("clock", new LoxCallable() {
-            @Override
-            public int arity() {
-                return 0;
-            }
-
-            @Override
-            public Object call(Interpreter interpreter, List<Object> arguments) {
-                return System.currentTimeMillis() / 1000.0;
-            }
-
-            @Override
-            public String toString() {
-                return "<native fn>";
-            }
-        });
+        globals.define("print", new LoxBuiltin.Print());
+        globals.define("clock", new LoxBuiltin.Clock());
     }
 
     public void interpret(List<Stmt> statements) {
@@ -100,6 +61,22 @@ public final class Interpreter implements Expr.Visitor<Object>, Stmt.Visitor<Voi
     }
 
     @Override
+    public Void visitClassStmt(Stmt.Class stmt) {
+        environment.define(stmt.name().lexeme(), null);
+
+        Map<String, LoxFunction> methods = new HashMap<>();
+        for (var method : stmt.methods()) {
+            var isInitializer = method.name().type() == CONSTRUCTOR;
+            var function = new LoxFunction(method, environment, isInitializer);
+            methods.put(method.name().lexeme(), function);
+        }
+        var klass = new LoxClass(stmt.name().lexeme(), methods);
+
+        environment.assign(stmt.name(), klass);
+        return null;
+    }
+
+    @Override
     public Void visitExpressionStmt(Stmt.Expression stmt) {
         evaluate(stmt.expression());
         return null;
@@ -107,7 +84,7 @@ public final class Interpreter implements Expr.Visitor<Object>, Stmt.Visitor<Voi
 
     @Override
     public Void visitFunctionStmt(Stmt.Function stmt) {
-        var function = new LoxFunction(stmt, environment);
+        var function = new LoxFunction(stmt, environment, false);
         environment.define(stmt.name().lexeme(), function);
         return null;
     }
@@ -151,7 +128,7 @@ public final class Interpreter implements Expr.Visitor<Object>, Stmt.Visitor<Voi
     }
 
     @Override
-    public Object visitAssignExpr(Assign expr) {
+    public Object visitAssignExpr(Expr.Assign expr) {
         var value = evaluate(expr.value());
 
         var distance = locals.get(expr);
@@ -165,7 +142,7 @@ public final class Interpreter implements Expr.Visitor<Object>, Stmt.Visitor<Voi
     }
 
     @Override
-    public Object visitBinaryExpr(Binary expr) {
+    public Object visitBinaryExpr(Expr.Binary expr) {
         var left = evaluate(expr.left());
         var right = evaluate(expr.right());
 
@@ -216,7 +193,7 @@ public final class Interpreter implements Expr.Visitor<Object>, Stmt.Visitor<Voi
     }
 
     @Override
-    public Object visitCallExpr(Call expr) {
+    public Object visitCallExpr(Expr.Call expr) {
         var callee = evaluate(expr.callee());
 
         List<Object> arguments = new ArrayList<>();
@@ -238,17 +215,26 @@ public final class Interpreter implements Expr.Visitor<Object>, Stmt.Visitor<Voi
     }
 
     @Override
-    public Object visitGroupingExpr(Grouping expr) {
+    public Object visitGetExpr(Expr.Get expr) {
+        var object = evaluate(expr.object());
+        if (object instanceof LoxInstance instance) {
+            return instance.get(expr.name());
+        }
+        throw new RuntimeError(expr.name(), "Only instances have properties");
+    }
+
+    @Override
+    public Object visitGroupingExpr(Expr.Grouping expr) {
         return evaluate(expr.expression());
     }
 
     @Override
-    public Object visitLiteralExpr(Literal expr) {
+    public Object visitLiteralExpr(Expr.Literal expr) {
         return expr.value();
     }
 
     @Override
-    public Object visitLogicalExpr(Logical expr) {
+    public Object visitLogicalExpr(Expr.Logical expr) {
         var left = evaluate(expr.left());
 
         if (expr.operator().type() == TokenType.OR) {
@@ -264,7 +250,25 @@ public final class Interpreter implements Expr.Visitor<Object>, Stmt.Visitor<Voi
     }
 
     @Override
-    public Object visitUnaryExpr(Unary expr) {
+    public Object visitSetExpr(Expr.Set expr) {
+        var object = evaluate(expr.object());
+
+        if (!(object instanceof LoxInstance instance)) {
+            throw new RuntimeError(expr.name(), "Only instances have fields");
+        }
+
+        var value = evaluate(expr.value());
+        instance.set(expr.name(), value);
+        return value;
+    }
+
+    @Override
+    public Object visitThisExpr(Expr.This expr) {
+        return lookUpVariable(expr.keyword(), expr);
+    }
+
+    @Override
+    public Object visitUnaryExpr(Expr.Unary expr) {
         var right = evaluate(expr.right());
 
         return switch (expr.operator().type()) {
@@ -278,7 +282,7 @@ public final class Interpreter implements Expr.Visitor<Object>, Stmt.Visitor<Voi
     }
 
     @Override
-    public Object visitVariableExpr(Variable expr) {
+    public Object visitVariableExpr(Expr.Variable expr) {
         return lookUpVariable(expr.name(), expr);
     }
 
@@ -317,21 +321,5 @@ public final class Interpreter implements Expr.Visitor<Object>, Stmt.Visitor<Voi
 
     public boolean isEqual(Object a, Object b) {
         return Objects.equals(a, b);
-    }
-
-    public String stringify(Object object) {
-        if (object == null) {
-            return "nil";
-        }
-
-        if (object instanceof Double) {
-            String text = object.toString();
-            if (text.endsWith(".0")) {
-                text = text.substring(0, text.length() - 2);
-            }
-            return text;
-        }
-
-        return object.toString();
     }
 }
