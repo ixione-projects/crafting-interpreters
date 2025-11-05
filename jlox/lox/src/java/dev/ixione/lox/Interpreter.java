@@ -1,7 +1,9 @@
 package dev.ixione.lox;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 import dev.ixione.lox.Expr.Assign;
@@ -16,6 +18,7 @@ import dev.ixione.lox.Expr.Variable;
 public final class Interpreter implements Expr.Visitor<Object>, Stmt.Visitor<Void> {
     public final Environment globals = new Environment();
     public Environment environment = globals;
+    public final Map<Expr, Integer> locals = new HashMap<>();
 
     public Interpreter() {
         globals.define("print", new LoxCallable() {
@@ -70,6 +73,10 @@ public final class Interpreter implements Expr.Visitor<Object>, Stmt.Visitor<Voi
 
     public void execute(Stmt stmt) {
         stmt.accept(this);
+    }
+
+    public void resolve(Expr expr, int depth) {
+        locals.put(expr, depth);
     }
 
     public void executeBlock(List<Stmt> statements, Environment environment) {
@@ -146,7 +153,14 @@ public final class Interpreter implements Expr.Visitor<Object>, Stmt.Visitor<Voi
     @Override
     public Object visitAssignExpr(Assign expr) {
         var value = evaluate(expr.value());
-        environment.assign(expr.name(), value);
+
+        var distance = locals.get(expr);
+        if (distance != null) {
+            environment.assignAt(distance, expr.name(), value);
+        } else {
+            environment.assign(expr.name(), value);
+        }
+
         return value;
     }
 
@@ -265,7 +279,16 @@ public final class Interpreter implements Expr.Visitor<Object>, Stmt.Visitor<Voi
 
     @Override
     public Object visitVariableExpr(Variable expr) {
-        return environment.get(expr.name());
+        return lookUpVariable(expr.name(), expr);
+    }
+
+    public Object lookUpVariable(Token name, Expr expr) {
+        var distance = locals.get(expr);
+        if (distance != null) {
+            return environment.getAt(distance, name.lexeme());
+        } else {
+            return globals.get(name);
+        }
     }
 
     public void checkNumberOperand(Token operator, Object operand) {
