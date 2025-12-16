@@ -2,6 +2,7 @@ package dev.ixione.lox;
 
 import static dev.ixione.lox.TokenType.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import org.junit.jupiter.api.Test;
 
@@ -9,6 +10,7 @@ class ScannerTest {
 
     @Test
     void testScanTokens() {
+        assertEquals("left", "right", "message");
         var input = "=+(){},;";
 
         record Test(TokenType type, String lexeme) {

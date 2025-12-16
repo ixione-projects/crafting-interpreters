@@ -66,8 +66,9 @@ public final class Interpreter implements Expr.Visitor<Object>, Stmt.Visitor<Voi
 
         Map<String, LoxFunction> methods = new HashMap<>();
         for (var method : stmt.methods()) {
-            var isInitializer = method.name().type() == CONSTRUCTOR;
-            var function = new LoxFunction(method, environment, isInitializer);
+            var function = new LoxFunction(
+                    method, environment, method.name().type() == CONSTRUCTOR
+            );
             methods.put(method.name().lexeme(), function);
         }
         var klass = new LoxClass(stmt.name().lexeme(), methods);

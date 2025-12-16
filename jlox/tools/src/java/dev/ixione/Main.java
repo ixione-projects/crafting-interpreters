@@ -3,7 +3,7 @@ package dev.ixione;
 import java.io.IOException;
 import java.util.Arrays;
 
-import dev.ixione.tool.GenerateAst;
+import dev.ixione.tools.GenerateAst;
 
 public interface Main {
 

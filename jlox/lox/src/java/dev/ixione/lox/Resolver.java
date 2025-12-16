@@ -1,7 +1,5 @@
 package dev.ixione.lox;
 
-import static dev.ixione.lox.TokenType.CONSTRUCTOR;
-
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.HashMap;
@@ -73,7 +71,7 @@ public final class Resolver implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
 
         for (Stmt.Function method : stmt.methods()) {
             var declaration = FunctionType.METHOD;
-            if (method.name().type() == CONSTRUCTOR) {
+            if (method.name().type() == TokenType.CONSTRUCTOR) {
                 declaration = FunctionType.CONSTRUCTOR;
             }
             resolveFunction(method, declaration);

@@ -8,8 +8,8 @@ public final class LoxFunction implements LoxCallable {
     public final boolean isConstructor;
 
     public LoxFunction(Stmt.Function declaration, Environment closure, boolean isConstructor) {
-        this.closure = closure;
         this.declaration = declaration;
+        this.closure = closure;
         this.isConstructor = isConstructor;
     }
 
@@ -48,6 +48,9 @@ public final class LoxFunction implements LoxCallable {
 
     @Override
     public String toString() {
+        if (isConstructor) {
+            return "<init " + declaration.name().lexeme() + ">";
+        }
         return "<fn " + declaration.name().lexeme() + ">";
     }
 }

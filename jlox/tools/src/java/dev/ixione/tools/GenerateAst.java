@@ -1,4 +1,4 @@
-package dev.ixione.tool;
+package dev.ixione.tools;
 
 import java.io.IOException;
 import java.io.PrintWriter;

@@ -11,6 +11,6 @@ plugins {
 rootProject.name = "crafting-interpreters"
 
 include("jlox:lox")
-include("jlox:tool")
+include("jlox:tools")
 
 include("klox")

@@ -1,7 +1,10 @@
 class Foo {
   constructor() {
-    print(this);
-    return;
+    print("constructor");
+  }
+
+  fun constructor() {
+    print("method");
   }
 }
 
